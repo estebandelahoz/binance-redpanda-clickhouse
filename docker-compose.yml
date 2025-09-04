@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   redpanda:
     image: redpandadata/redpanda:v24.1.7
@@ -55,7 +53,7 @@ services:
   producer:
     build: ./producer
     environment:
-      BINANCE_SYMBOL: btcu sdt   # e.g., bt cusdt, ethusdt (lowercase, no dash)
+      BINANCE_SYMBOL: "btcusdt"
       KAFKA_BROKER: redpanda:9092
       KAFKA_TOPIC: trades.btcusdt
       LOG_LEVEL: INFO
