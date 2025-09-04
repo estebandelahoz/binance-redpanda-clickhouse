@@ -1,0 +1,65 @@
+version: "3.9"
+
+services:
+  redpanda:
+    image: redpandadata/redpanda:v24.1.7
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=512M
+      - --overprovisioned
+      - --node-id=0
+      - --check=false
+      - --advertise-kafka-addr=redpanda:9092
+    ports:
+      - "9092:9092"   # Kafka API
+      - "9644:9644"   # Admin API
+    healthcheck:
+      test: ["CMD", "bash", "-lc", "rpk cluster info --brokers=localhost:9092 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on: []
+
+  redpanda-console:
+    image: redpandadata/console:latest
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "8080:8080"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.6
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ""
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports:
+      - "8123:8123"  # HTTP
+      - "9000:9000"  # Native
+    volumes:
+      - ./clickhouse/init:/docker-entrypoint-initdb.d
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  producer:
+    build: ./producer
+    environment:
+      BINANCE_SYMBOL: btcu sdt   # e.g., bt cusdt, ethusdt (lowercase, no dash)
+      KAFKA_BROKER: redpanda:9092
+      KAFKA_TOPIC: trades.btcusdt
+      LOG_LEVEL: INFO
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    restart: unless-stopped
